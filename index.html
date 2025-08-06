@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biocoll Trip Expenses</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- html2canvas library for saving as JPG -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script>
+        // Set theme on initial load
+        if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .calculated-field {
+            cursor: not-allowed;
+            background-color: #e5e7eb; /* Light gray for light mode */
+        }
+        .dark .calculated-field {
+            background-color: #374151; /* Darker gray for dark mode */
+        }
+        /* Styles for the pop-up modal */
+        #summary-modal-backdrop {
+            transition: opacity 0.3s ease;
+        }
+        #summary-modal-content {
+            transition: transform 0.3s ease;
+        }
+        /* New background for login page */
+        .login-background {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .dark .login-background {
+            background: linear-gradient(135deg, #1e3a8a 0%, #4c1d95 100%);
+        }
+        /* Print-specific styles for the compact slip */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-summary-section, #print-summary-section * {
+                visibility: visible;
+            }
+            #print-summary-section {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-gray-900 transition-colors duration-300">
+
+    <!-- Login Section -->
+    <div id="login-section" class="flex items-center justify-center min-h-screen p-4 login-background">
+        <div class="w-full max-w-md mx-auto bg-gray-900/80 backdrop-blur-sm p-8 rounded-2xl shadow-2xl">
+            <div class="text-center mb-8">
+                <h1 class="text-4xl font-bold text-white">Sign In</h1>
+            </div>
+            <form id="login-form" class="space-y-6">
+                <div>
+                    <label for="username" class="block text-sm font-medium text-gray-300">Username</label>
+                    <input type="text" id="username" name="username" required class="input-field mt-1 bg-gray-700 border-gray-600 text-white placeholder-gray-400 focus:ring-orange-500 focus:border-orange-500">
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium text-gray-300">Password</label>
+                    <input type="password" id="password" name="password" required class="input-field mt-1 bg-gray-700 border-gray-600 text-white placeholder-gray-400 focus:ring-orange-500 focus:border-orange-500">
+                </div>
+                <div class="text-center pt-4">
+                    <button type="submit" id="login-btn" class="w-full text-white bg-orange-600 hover:bg-orange-700 focus:ring-4 focus:ring-orange-300 font-bold rounded-full text-sm px-5 py-3 text-center dark:bg-orange-600 dark:hover:bg-orange-700 dark:focus:ring-orange-800">
+                        <span id="login-btn-text">SIGN IN</span>
+                        <span id="login-spinner" class="hidden">Logging in...</span>
+                    </button>
+                </div>
+                 <div id="login-error" class="text-center text-red-400 font-medium pt-2"></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Form Section (Initially Hidden) -->
+    <main id="form-section" class="w-full max-w-5xl mx-auto p-4 sm:p-8 my-10 hidden">
+        <div class="bg-white dark:bg-gray-800 p-6 sm:p-10 rounded-2xl shadow-2xl relative">
+             <p class="absolute bottom-4 right-6 text-xs text-gray-400 dark:text-gray-500">by Han Win Aung</p>
+            <div class="text-center mb-8 border-b dark:border-gray-700 pb-6">
+                 <div class="flex justify-center items-center gap-4 relative">
+                    <h1 class="text-4xl font-bold text-gray-800 dark:text-gray-100">Biocoll Trip Expenses</h1>
+                    <!-- Dark Mode Toggle -->
+                    <button id="theme-toggle" type="button" class="absolute left-0 top-0 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:focus:ring-gray-700 rounded-lg text-sm p-2.5">
+                        <svg id="theme-toggle-dark-icon" class="hidden w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path></svg>
+                        <svg id="theme-toggle-light-icon" class="hidden w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 5.05A1 1 0 016.465 3.636l.707.707a1 1 0 01-1.414 1.414l-.707-.707a1 1 0 010-1.414zM5 11a1 1 0 100-2H4a1 1 0 100 2h1z" fill-rule="evenodd" clip-rule="evenodd"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <form id="expense-form" class="space-y-8">
+                <!-- Form fields -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div><label for="code" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Code</label><input type="text" id="code" name="Code" class="input-field calculated-field" readonly></div>
+                    <div><label for="name" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Name</label><input type="text" id="name" name="Name" class="input-field calculated-field" readonly></div>
+                    <div><label for="month" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Month</label><input type="text" id="month" name="Month" class="input-field calculated-field" readonly></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div><label for="trip_start_date" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Trip Start Date</label><input type="date" id="trip_start_date" name="Trip Start Date" class="input-field" required></div>
+                    <div><label for="trip_end_date" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Trip End Date</label><input type="date" id="trip_end_date" name="Trip End Date" class="input-field" required></div>
+                    <div><label for="area_trip" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Area Trip</label><input type="text" id="area_trip" name="Area Trip" class="input-field" required></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 border-t dark:border-gray-700 pt-6">
+                    <div><label for="no_of_day" class="block text-sm font-medium text-gray-700 dark:text-gray-300">No Of Day</label><input type="number" id="no_of_day" name="No Of Day" placeholder="Auto-calculated" class="input-field calculated-field" readonly></div>
+                    <div><label for="no_of_night" class="block text-sm font-medium text-gray-700 dark:text-gray-300">No Of Night</label><input type="number" id="no_of_night" name="No Of Night" placeholder="Auto-calculated" class="input-field calculated-field" readonly></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 border-t dark:border-gray-700 pt-6">
+                    <div><label for="meal_allowance" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Per Day Meal Allowance</label><input type="number" id="meal_allowance" name="Per Day Meal Allowance" value="0" step="0.01" min="0" placeholder="0" class="input-field"></div>
+                    <div><label for="hotel_allowance" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Per Night Hotel Allowance</label><input type="number" id="hotel_allowance" name="Per Night Hotel Allowance" value="0" step="0.01" min="0" placeholder="0" class="input-field"></div>
+                    <div><label for="trishaw_allowance" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Per Day Local Trishaw</label><input type="number" id="trishaw_allowance" name="Per Day Local Trishaw" value="0" step="0.01" min="0" placeholder="0" class="input-field"></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 border-t dark:border-gray-700 pt-6">
+                    <div><label for="bus_ticket" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Local Bus Ticket Up/Down</label><input type="number" id="bus_ticket" name="Local Bus Ticket Up and Down" value="0" step="0.01" min="0" placeholder="0" class="input-field"></div>
+                    <div><label for="extra_expenses" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Any Extra Expenses</label><input type="number" id="extra_expenses" name="Any Extra Expenses" value="0" step="0.01" min="0" placeholder="0" class="input-field"></div>
+                    <div><label for="advance" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Advance</label><input type="number" id="advance" name="Advance" value="0" step="0.01" min="0" placeholder="0" class="input-field"></div>
+                </div>
+                <div class="border-t dark:border-gray-700 pt-6">
+                    <label for="location-link" class="block text-sm font-medium text-gray-700 dark:text-gray-300">LOCATION</label>
+                    <div id="location-display" class="mt-1 p-2 h-10 border rounded-lg bg-slate-50 dark:bg-gray-700 dark:border-gray-600 flex items-center">
+                        <span id="location-placeholder" class="text-gray-500">Auto-generating...</span>
+                        <a id="location-link" href="#" target="_blank" class="text-teal-600 dark:text-orange-400 hidden hover:underline">Open on Google Maps</a>
+                    </div>
+                    <input type="hidden" id="location" name="LOCATION">
+                </div>
+                <div class="border-t dark:border-gray-700 pt-6">
+                    <label for="note" class="block text-sm font-medium text-gray-700 dark:text-gray-300">NOTE</label>
+                    <textarea id="note" name="NOTE" rows="3" class="input-field"></textarea>
+                </div>
+                <div class="border-t dark:border-gray-700 pt-6 text-center">
+                    <label for="total_expenses" class="block text-lg font-bold text-gray-800 dark:text-gray-100">Total Expenses For Trip (MMK)</label>
+                    <input type="text" id="total_expenses" name="Total Expenses For Trip" class="mt-2 text-3xl font-bold text-center input-field calculated-field" readonly>
+                </div>
+                
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-6 border-t dark:border-gray-700">
+                    <button type="submit" id="submit-btn" class="w-full sm:w-auto btn btn-primary">Submit to Admin</button>
+                </div>
+            </form>
+            <div id="status-message" class="text-center mt-6 font-medium text-lg"></div>
+        </div>
+    </main>
+
+    <!-- Summary Pop-up Modal -->
+    <div id="summary-modal" class="fixed inset-0 z-50 items-center justify-center hidden">
+        <div id="summary-modal-backdrop" class="fixed inset-0 bg-black bg-opacity-50"></div>
+        <div id="summary-modal-content" class="relative bg-white dark:bg-gray-800 rounded-lg shadow-xl p-6 w-full max-w-md
+m-4">
+            <h3 id="modal-success-message" class="text-2xl font-bold text-center text-gray-800 dark:text-gray-100 mb-4"></h3>
+            <div id="compact-summary-content">
+                <!-- Compact summary will be injected here -->
+            </div>
+            <div class="mt-6 flex justify-end gap-4">
+                <button id="modal-save-jpg-btn" class="btn btn-secondary">Save as JPG</button>
+                <button id="modal-print-btn" class="btn btn-primary">Print Slip</button>
+                <button id="modal-close-btn" class="btn btn-tertiary">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden section for printing -->
+    <div id="print-summary-section" class="hidden"></div>
+
+    <script>
+        // --- SheetDB API Endpoint ---
+        const SHEETDB_URL = 'https://sheetdb.io/api/v1/6gd8y7k0cx2ne';
+
+        // --- Local User Data (Fallback) ---
+        const localUsers = [
+            { "Username": "admin1", "Password": "Muni123", "STAUS": "ON", "Name": "Han Win Aung", "Code": "8351" },
+            { "Username": "staff2", "Password": "abc456", "STAUS": "ON", "Name": "Myint Zin Thaw", "Code": "1947" },
+            { "Username": "staff3", "Password": "xyz789", "STAUS": "ON", "Name": "Mg Tin Win Tun", "Code": "7264" },
+            { "Username": "staff4", "Password": "bio1122", "STAUS": "ON", "Name": "Mg Arkar", "Code": "5039" },
+            { "Username": "staff5", "Password": "bio1123", "STAUS": "ON", "Name": "Ma Hnin Wai Wai", "Code": "9182" },
+            { "Username": "staff6", "Password": "bio1124", "STAUS": "ON", "Name": "Kay Thi Naing", "Code": "3475" },
+            { "Username": "staff7", "Password": "bio1125", "STAUS": "ON", "Name": "Thae Nu See Sar", "Code": "6821" },
+            { "Username": "staff8", "Password": "bio1126", "STAUS": "ON", "Name": "Khun Than Tun", "Code": "4590" },
+            { "Username": "staff9", "Password": "bio1127", "STAUS": "ON", "Name": "Zin Lin", "Code": "2316" },
+            { "Username": "staff10", "Password": "bio1128", "STAUS": "ON", "Name": "Si Thu", "Code": "7804" },
+            { "Username": "staff11", "Password": "bio1129", "STAUS": "ON", "Name": "Kaung Kyaw Thant", "Code": "5629" },
+            { "Username": "staff12", "Password": "bio1130", "STAUS": "ON", "Name": "Su Thingyan", "Code": "1093" },
+            { "Username": "staff13", "Password": "bio1131", "STAUS": "ON", "Name": "New", "Code": "8745" },
+            { "Username": "staff14", "Password": "bio1132", "STAUS": "ON", "Name": "Pyay-1", "Code": "6318" },
+            { "Username": "staff15", "Password": "bio1133", "STAUS": "ON", "Name": "Nyi Zin Thant", "Code": "3927" },
+            { "Username": "staff16", "Password": "bio1134", "STAUS": "ON", "Name": "Phyo Min Thet", "Code": "9450" },
+            { "Username": "staff17", "Password": "bio1135", "STAUS": "ON", "Name": "Ye Thurein Mon", "Code": "2186" },
+            { "Username": "staff18", "Password": "bio1136", "STAUS": "ON", "Name": "Soe Aung", "Code": "7034" },
+            { "Username": "staff19", "Password": "bio1137", "STAUS": "ON", "Name": "New3", "Code": "4812" },
+            { "Username": "staff20", "Password": "bio1138", "STAUS": "ON", "Name": "Thu Rein Tun", "Code": "6579" },
+            { "Username": "staff21", "Password": "bio1139", "STAUS": "ON", "Name": "New 4", "Code": "1234" },
+            { "Username": "staff22", "Password": "bio1140", "STAUS": "ON", "Name": "New 5", "Code": "8907" },
+            { "Username": "staff23", "Password": "bio1141", "STAUS": "ON", "Name": "New 6", "Code": "5461" },
+            { "Username": "staff24", "Password": "bio1142", "STAUS": "ON", "Name": "New 7", "Code": "3028" },
+            { "Username": "staff25", "Password": "bio1143", "STAUS": "ON", "Name": "New 8", "Code": "9753" },
+            { "Username": "staff26", "Password": "bio1144", "STAUS": "ON", "Name": "New 9", "Code": "2640" },
+            { "Username": "staff27", "Password": "bio1145", "STAUS": "ON", "Name": "New 10", "Code": "7198" },
+            { "Username": "staff28", "Password": "bio1146", "STAUS": "ON", "Name": "New 11", "Code": "4385" },
+            { "Username": "staff29", "Password": "bio1147", "STAUS": "ON", "Name": "New 12", "Code": "6012" },
+            { "Username": "staff30", "Password": "bio1148", "STAUS": "ON", "Name": "New 13", "Code": "1749" },
+            { "Username": "staff31", "Password": "bio1149", "STAUS": "ON", "Name": "New 14", "Code": "8236" },
+            { "Username": "staff32", "Password": "bio1150", "STAUS": "ON", "Name": "New 15", "Code": "5901" },
+            { "Username": "staff33", "Password": "bio1151", "STAUS": "ON", "Name": "New 16", "Code": "3684" },
+            { "Username": "staff34", "Password": "bio1152", "STAUS": "ON", "Name": "New 17", "Code": "9527" },
+            { "Username": "staff35", "Password": "bio1153", "STAUS": "ON", "Name": "New 18", "Code": "2095" },
+            { "Username": "staff36", "Password": "bio1154", "STAUS": "ON", "Name": "New 19", "Code": "7418" },
+            { "Username": "staff37", "Password": "bio1155", "STAUS": "ON", "Name": "New 20", "Code": "4603" },
+            { "Username": "staff38", "Password": "bio1156", "STAUS": "ON", "Name": "New 21", "Code": "6170" },
+            { "Username": "staff39", "Password": "bio1157", "STAUS": "ON", "Name": "New 22", "Code": "1837" },
+            { "Username": "staff40", "Password": "bio1158", "STAUS": "ON", "Name": "New 23", "Code": "8524" },
+            { "Username": "staff41", "Password": "bio1159", "STAUS": "ON", "Name": "New 24", "Code": "5291" },
+            { "Username": "staff42", "Password": "bio1160", "STAUS": "ON", "Name": "New 25", "Code": "3168" },
+            { "Username": "staff43", "Password": "bio1161", "STAUS": "ON", "Name": "New 26", "Code": "9805" },
+            { "Username": "staff44", "Password": "bio1162", "STAUS": "ON", "Name": "New 27", "Code": "2732" },
+            { "Username": "staff45", "Password": "bio1163", "STAUS": "ON", "Name": "New 28", "Code": "7699" },
+            { "Username": "staff46", "Password": "bio1164", "STAUS": "ON", "Name": "New 29", "Code": "4156" },
+            { "Username": "staff47", "Password": "bio1165", "STAUS": "ON", "Name": "New 30", "Code": "6843" },
+            { "Username": "staff48", "Password": "bio1166", "STAUS": "ON", "Name": "New 31", "Code": "1300" },
+            { "Username": "staff49", "Password": "bio1167", "STAUS": "ON", "Name": "New 32", "Code": "8077" },
+            { "Username": "staff50", "Password": "bio1168", "STAUS": "ON", "Name": "New 33", "Code": "5764" }
+        ];
+
+        // --- Global variable to store logged in user's data ---
+        let currentUser = null;
+        let lastSubmittedData = {};
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // --- Element Selectors ---
+            const loginForm = document.getElementById('login-form');
+            const expenseForm = document.getElementById('expense-form');
+            const loginSection = document.getElementById('login-section');
+            const formSection = document.getElementById('form-section');
+            const statusMessage = document.getElementById('status-message');
+            const tripStartDateInput = document.getElementById('trip_start_date');
+            const tripEndDateInput = document.getElementById('trip_end_date');
+            const loginBtn = document.getElementById('login-btn');
+            const loginBtnText = document.getElementById('login-btn-text');
+            const loginSpinner = document.getElementById('login-spinner');
+            const loginError = document.getElementById('login-error');
+            const modal = document.getElementById('summary-modal');
+            const modalBackdrop = document.getElementById('summary-modal-backdrop');
+            const modalCloseBtn = document.getElementById('modal-close-btn');
+            const modalSaveJpgBtn = document.getElementById('modal-save-jpg-btn');
+            const modalPrintBtn = document.getElementById('modal-print-btn');
+            const noOfDayInput = document.getElementById('no_of_day');
+            const noOfNightInput = document.getElementById('no_of_night');
+            
+            // --- Theme Toggle ---
+            const themeToggleBtn = document.getElementById('theme-toggle');
+            const themeToggleDarkIcon = document.getElementById('theme-toggle-dark-icon');
+            const themeToggleLightIcon = document.getElementById('theme-toggle-light-icon');
+            
+            if (document.documentElement.classList.contains('dark')) {
+                themeToggleLightIcon.classList.remove('hidden');
+            } else {
+                themeToggleDarkIcon.classList.remove('hidden');
+            }
+
+            themeToggleBtn.addEventListener('click', function() {
+                themeToggleDarkIcon.classList.toggle('hidden');
+                themeToggleLightIcon.classList.toggle('hidden');
+                document.documentElement.classList.toggle('dark');
+                localStorage.setItem('color-theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+            });
+
+            // --- Dynamic Styling ---
+             function applyStyles() {
+                document.querySelectorAll('input, textarea, select').forEach(el => {
+                    if (!el.classList.contains('btn')) {
+                        el.classList.add('p-2', 'border', 'rounded-lg', 'transition', 'w-full', 'bg-slate-50', 'border-gray-300', 'text-gray-900', 'focus:ring-teal-500', 'focus:border-teal-500', 'dark:bg-gray-700', 'dark:border-gray-600', 'dark:placeholder-gray-400', 'dark:text-white', 'dark:focus:ring-orange-500', 'dark:focus:border-orange-500');
+                    }
+                });
+                document.querySelectorAll('.btn').forEach(btn => {
+                    btn.classList.add('px-5', 'py-2.5', 'font-medium', 'rounded-full', 'text-sm', 'text-center', 'transition', 'focus:ring-4', 'shadow-lg');
+                });
+                document.querySelector('.btn-primary').classList.add('text-white', 'bg-teal-600', 'hover:bg-teal-700', 'focus:ring-teal-300', 'dark:bg-orange-600', 'dark:hover:bg-orange-700', 'dark:focus:ring-orange-800');
+                document.querySelector('.btn-secondary').classList.add('text-white', 'bg-gray-600', 'hover:bg-gray-700', 'focus:ring-gray-300', 'dark:bg-gray-500', 'dark:hover:bg-gray-600', 'dark:focus:ring-gray-800');
+                document.querySelector('.btn-tertiary').classList.add('text-white', 'bg-slate-500', 'hover:bg-slate-600', 'focus:ring-slate-300', 'dark:bg-slate-600', 'dark:hover:bg-slate-700', 'dark:focus:ring-slate-800');
+            }
+            applyStyles();
+
+            // --- Location Auto-generation ---
+            function autoGenerateLocation() {
+                const locationInput = document.getElementById('location');
+                const locationPlaceholder = document.getElementById('location-placeholder');
+                const locationLink = document.getElementById('location-link');
+
+                if (navigator.geolocation) {
+                    locationPlaceholder.textContent = "Fetching location...";
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => {
+                            const lat = pos.coords.latitude.toFixed(6);
+                            const lon = pos.coords.longitude.toFixed(6);
+                            const url = `https://www.google.com/maps?q=${lat},${lon}`;
+                            locationInput.value = url; // Set value for form submission
+                            locationLink.href = url; // Set href for the clickable link
+                            locationPlaceholder.classList.add('hidden');
+                            locationLink.classList.remove('hidden');
+                        },
+                        () => {
+                            locationPlaceholder.textContent = "Could not get location.";
+                            locationLink.classList.add('hidden');
+                            locationPlaceholder.classList.remove('hidden');
+                        }
+                    );
+                } else {
+                    locationPlaceholder.textContent = "Geolocation is not supported.";
+                    locationLink.classList.add('hidden');
+                    locationPlaceholder.classList.remove('hidden');
+                }
+            }
+            
+            // --- Form Initialization and Reset Logic ---
+            function initializeForm() {
+                expenseForm.reset();
+                const today = new Date();
+                const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                document.getElementById('month').value = `${monthNames[today.getMonth()]} ${today.getFullYear()}`;
+                tripStartDateInput.value = today.toISOString().split('T')[0];
+                
+                if(currentUser) {
+                    document.getElementById('name').value = currentUser.Name;
+                    document.getElementById('code').value = currentUser.Code;
+                }
+                
+                autoGenerateLocation();
+                calculateDurations(); // Initial calculation
+                document.getElementById('total_expenses').value = '';
+                statusMessage.textContent = '';
+            }
+
+            // --- Login ---
+            loginForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                loginError.textContent = '';
+                loginBtn.disabled = true;
+                loginBtnText.classList.add('hidden');
+                loginSpinner.classList.remove('hidden');
+
+                const username = document.getElementById('username').value;
+                const password = document.getElementById('password').value;
+
+                const authenticate = (users, user, pass) => {
+                    const foundUser = users.find(u => u.Username === user && u.Password === pass);
+                    if (foundUser && foundUser.STAUS === 'ON') {
+                        currentUser = foundUser;
+                        loginSection.classList.add('hidden');
+                        formSection.classList.remove('hidden');
+                        initializeForm();
+                        return true;
+                    }
+                    return false;
+                };
+
+                try {
+                    const response = await fetch(`${SHEETDB_URL}?sheet=Code%20`, { mode: 'cors' });
+                    if (!response.ok) throw new Error(`API Error: ${response.status}. Trying offline login.`);
+                    const onlineUsers = await response.json();
+                    if (!authenticate(onlineUsers, username, password)) throw new Error('Invalid credentials or inactive account.');
+                } catch (error) {
+                    console.warn(error.message);
+                    loginError.textContent = "Connection failed. Using offline mode.";
+                    if (!authenticate(localUsers, username, password)) {
+                        loginError.textContent = `Login failed: Invalid credentials or inactive account.`;
+                    }
+                } finally {
+                    loginBtn.disabled = false;
+                    loginBtnText.classList.remove('hidden');
+                    loginSpinner.classList.add('hidden');
+                }
+            });
+
+            // --- Calculations ---
+            function calculateDurations() {
+                const startDate = tripStartDateInput.value;
+                const endDate = tripEndDateInput.value;
+
+                if (startDate && endDate) {
+                    const start = new Date(startDate);
+                    const end = new Date(endDate);
+                    
+                    if (end < start) {
+                        noOfDayInput.value = '';
+                        noOfNightInput.value = '';
+                        return; // Exit if dates are invalid
+                    }
+
+                    // Calculate the difference in time
+                    const diffTime = Math.abs(end - start);
+                    // Calculate the difference in days
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+                    noOfDayInput.value = diffDays + 1;
+                    noOfNightInput.value = diffDays;
+                } else {
+                    noOfDayInput.value = '';
+                    noOfNightInput.value = '';
+                }
+                 calculateTotalExpense(); // Always recalculate total when dates change
+            }
+
+            function calculateTotalExpense() {
+                const days = parseFloat(noOfDayInput.value) || 0;
+                const nights = parseFloat(noOfNightInput.value) || 0;
+                const meal = parseFloat(document.getElementById('meal_allowance').value) || 0;
+                const hotel = parseFloat(document.getElementById('hotel_allowance').value) || 0;
+                const trishaw = parseFloat(document.getElementById('trishaw_allowance').value) || 0;
+                const bus = parseFloat(document.getElementById('bus_ticket').value) || 0;
+                const extra = parseFloat(document.getElementById('extra_expenses').value) || 0;
+                const advance = parseFloat(document.getElementById('advance').value) || 0;
+                const total = ((meal * days) + (trishaw * days) + (hotel * nights) + bus + extra) - advance;
+                document.getElementById('total_expenses').value = `${total.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ",")} MMK`;
+            }
+            
+            // Add event listeners for automatic calculations
+            tripStartDateInput.addEventListener('change', calculateDurations);
+            tripEndDateInput.addEventListener('change', calculateDurations);
+            document.querySelectorAll('#expense-form input[type="number"]').forEach(input => input.addEventListener('input', calculateTotalExpense));
+
+
+            // --- Date Validation ---
+            tripEndDateInput.addEventListener('change', function() {
+                if (tripStartDateInput.value && tripEndDateInput.value) {
+                    if (new Date(tripEndDateInput.value) < new Date(tripStartDateInput.value)) {
+                        statusMessage.textContent = 'Error: Trip End Date cannot be before Trip Start Date.';
+                        statusMessage.className = 'text-center mt-6 font-medium text-lg text-red-600 dark:text-red-500';
+                        tripEndDateInput.value = '';
+                    } else {
+                        statusMessage.textContent = '';
+                    }
+                }
+            });
+            
+            // --- Modal Logic ---
+            function showModal() {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+            function hideModal() {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            modalCloseBtn.addEventListener('click', hideModal);
+            modalBackdrop.addEventListener('click', hideModal);
+
+            // --- Generate Compact Summary for Modal ---
+            function generateCompactSummaryHTML(data) {
+                return `<div id="compact-slip" class="bg-white dark:bg-gray-800 rounded-lg p-4">
+                    <div class="space-y-2 text-sm">
+                        <div class="flex justify-between"><strong class="text-gray-600 dark:text-gray-400">Name:</strong> <span class="text-gray-900 dark:text-white">${data.Name || ''}</span></div>
+                        <div class="flex justify-between"><strong class="text-gray-600 dark:text-gray-400">Code:</strong> <span class="text-gray-900 dark:text-white">${data.Code || ''}</span></div>
+                        <div class="flex justify-between"><strong class="text-gray-600 dark:text-gray-400">Area:</strong> <span class="text-gray-900 dark:text-white">${data['Area Trip'] || ''}</span></div>
+                        <div class="flex justify-between"><strong class="text-gray-600 dark:text-gray-400">Duration:</strong> <span class="text-gray-900 dark:text-white">${data['No Of Day']} Days, ${data['No Of Night']} Nights</span></div>
+                        <div class="border-t dark:border-gray-600 my-2"></div>
+                        <div class="flex justify-between font-bold text-lg"><strong class="text-gray-700 dark:text-gray-200">Total:</strong> <span class="text-teal-600 dark:text-orange-500">${data['Total Expenses For Trip'] || ''}</span></div>
+                    </div>
+                </div>`;
+            }
+
+            // --- Modal Actions ---
+            modalSaveJpgBtn.addEventListener('click', function() {
+                const slipElement = document.getElementById('compact-slip');
+                html2canvas(slipElement, { scale: 2, backgroundColor: document.documentElement.classList.contains('dark') ? '#1f2937' : '#ffffff' }).then(canvas => {
+                    const link = document.createElement('a');
+                    link.download = `trip-summary-${lastSubmittedData.Code}-${new Date().getTime()}.jpg`;
+                    link.href = canvas.toDataURL('image/jpeg', 0.9);
+                    link.click();
+                });
+            });
+
+            modalPrintBtn.addEventListener('click', function() {
+                const printContent = generateCompactSummaryHTML(lastSubmittedData);
+                const printSection = document.getElementById('print-summary-section');
+                printSection.innerHTML = printContent;
+                window.print();
+            });
+
+            // --- Form Validation ---
+            function validateForm() {
+                let isValid = true;
+                const requiredFields = expenseForm.querySelectorAll('[required]');
+                for (const field of requiredFields) {
+                    if (!field.value.trim()) {
+                        field.classList.add('border-red-500');
+                        isValid = false;
+                    } else {
+                        field.classList.remove('border-red-500');
+                    }
+                }
+                return isValid;
+            }
+
+            // --- Form Submission ---
+            expenseForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                statusMessage.textContent = ''; // Clear previous messages
+                if (!validateForm()) {
+                    statusMessage.textContent = 'Please fill out all required fields.';
+                    statusMessage.className = 'text-center mt-6 font-medium text-lg text-red-600 dark:text-red-500';
+                    return;
+                }
+
+                const submitBtn = document.getElementById('submit-btn');
+                submitBtn.disabled = true;
+                statusMessage.textContent = 'Submitting...';
+                statusMessage.className = 'text-center mt-6 font-medium text-lg text-teal-600 dark:text-orange-500';
+                
+                const formData = new FormData(expenseForm);
+                const data = Object.fromEntries(formData.entries());
+                lastSubmittedData = data; // Store data for modal
+
+                // FIX: Explicitly target the "Master" sheet for the first call.
+                const postToMaster = fetch(`${SHEETDB_URL}?sheet=Master`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ data: [data] })
+                });
+
+                const postToUserSheet = fetch(`${SHEETDB_URL}?sheet=${currentUser.Code}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ data: [data] })
+                });
+
+                Promise.all([postToMaster, postToUserSheet])
+                    .then(async ([masterRes, userRes]) => {
+                        if (!masterRes.ok || !userRes.ok) throw new Error('One or more sheet submissions failed.');
+                        return [await masterRes.json(), await userRes.json()];
+                    })
+                    .then(([masterData, userData]) => {
+                        if (masterData.created > 0 && userData.created > 0) {
+                            document.getElementById('modal-success-message').textContent = `Report from ${data.Name} submitted successfully!`;
+                            document.getElementById('compact-summary-content').innerHTML = generateCompactSummaryHTML(data);
+                            showModal();
+                            initializeForm();
+                        } else {
+                            throw new Error('Submission failed. Data not created in sheet.');
+                        }
+                    })
+                    .catch(error => {
+                        statusMessage.textContent = `Error: ${error.message}`;
+                        statusMessage.className = 'text-center mt-6 font-medium text-lg text-red-600 dark:text-red-500';
+                    })
+                    .finally(() => {
+                        submitBtn.disabled = false;
+                    });
+            });
+        });
+    </script>
+</body>
+</html>
